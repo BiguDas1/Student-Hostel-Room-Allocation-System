@@ -114,5 +114,5 @@ Screenshots of the working menu, registration, room allocation, fee receipt, and
 
 ## Links
 
-* **GitHub Repository:** https://github.com/[member1-BiguDas1]/Student-Hostel-Room-Allocation-System
-* **GitHub Pages:** https://[member1-BiguDas1].github.io/Student-Hostel-Room-Allocation-System/
+* **GitHub Repository:** https://github.com/BiguDas1/Student-Hostel-Room-Allocation-System
+* **GitHub Pages:** https://[BiguDas1].github.io/Student-Hostel-Room-Allocation-System/
