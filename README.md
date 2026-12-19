@@ -80,8 +80,8 @@ Default demo setup includes 6 rooms (capacity: 2 students per room):
 
 | Member | GitHub Username | Files Owned | Responsibilities |
 | :--- | :--- | :--- | :--- |
-| **Member 1:** [Member 1 Name] | @[member1-username] | `hostel.h`, `config.c`, `member1_student.c`, `README.md` | Shared header, `extern` config, main menu, student registration, union contact display, and file save/load |
-| **Member 2:** [Member 2 Name] | @[member2-username] | `member2_room_fee.c`, output screenshots | Room initialization, AC/Non-AC allocation, check-out workflow, fee calculation receipt, and status report |
+| **Member 1:** [BIGU DAS] | @[BiguDas1] | `hostel.h`, `config.c`, `member1_student.c`, `README.md` | Shared header, `extern` config, main menu, student registration, union contact display, and file save/load |
+| **Member 2:** [Dayanand chaudary] | @[dayanandchaudhary45] | `member2_room_fee.c`, output screenshots | Room initialization, AC/Non-AC allocation, check-out workflow, fee calculation receipt, and status report |
 
 ---
 
@@ -114,5 +114,5 @@ Screenshots of the working menu, registration, room allocation, fee receipt, and
 
 ## Links
 
-* **GitHub Repository:** https://github.com/[member1-username]/Student-Hostel-Room-Allocation-System
-* **GitHub Pages:** https://[member1-username].github.io/Student-Hostel-Room-Allocation-System/
+* **GitHub Repository:** https://github.com/[member1-BiguDas1]/Student-Hostel-Room-Allocation-System
+* **GitHub Pages:** https://[member1-BiguDas1].github.io/Student-Hostel-Room-Allocation-System/
