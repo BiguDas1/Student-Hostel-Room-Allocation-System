@@ -1,0 +1,482 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define MAX_STUDENTS 100
+#define MAX_ROOMS 20
+
+/* =========================================================
+   PART 1: SHARED HEADER DECLARATIONS (from hostel.h)
+   ========================================================= */
+
+/* Union to store alternative guardian contact details (shared memory) */
+typedef union {
+    char mobile[15];
+    char landline[15];
+} GuardianContact;
+
+/* Structure 1: Student details */
+typedef struct {
+    int id;
+    char name[50];
+    char department[30];
+    int contactType;            /* 1 = Mobile, 2 = Landline */
+    GuardianContact contact;    /* Union usage with tag */
+    int roomNumber;             /* -1 if not yet allocated */
+    int isActive;               /* 1 = Registered, 0 = Vacated/Inactive */
+} Student;
+
+/* Structure 2: Room details */
+typedef struct {
+    int roomNumber;
+    int capacity;
+    int occupied;
+    int isAC;                   /* 1 = AC Room, 0 = Non-AC Room */
+} Room;
+
+/* Structure 3: Hostel Fee details */
+typedef struct {
+    int studentId;
+    float baseFee;
+    float acCharge;
+    float messFee;
+    float totalFee;
+} HostelFee;
+
+/* Extern declarations for shared configuration variables */
+extern const char HOSTEL_NAME[];
+extern float DEFAULT_BASE_FEE;
+extern float AC_EXTRA_FEE;
+extern float MESS_FEE_PER_SEM;
+extern int MAX_STUDENTS_LIMIT;
+
+/* Function Prototypes */
+void clearInputBuffer(void);
+void registerStudent(Student *students, int *studentCount);
+void showStudentContact(const Student *s);
+void saveData(const Student *students, int studentCount, const Room *rooms, int roomCount);
+void loadData(Student *students, int *studentCount, Room *rooms, int *roomCount);
+
+void initRooms(Room *rooms, int *roomCount);
+void allocateRoom(Student *students, int studentCount, Room *rooms, int roomCount);
+void vacateRoom(Student *students, int studentCount, Room *rooms, int roomCount);
+void calculateHostelFee(const Student *students, int studentCount, const Room *rooms, int roomCount, HostelFee *feeOut);
+void displayReport(const Student *students, int studentCount, const Room *rooms, int roomCount);
+
+/* =========================================================
+   PART 2: GLOBAL CONFIG & MAIN MENU (from config.c)
+   ========================================================= */
+
+/* Global shared settings (referenced using extern declarations above) */
+const char HOSTEL_NAME[] = "Government College Men's & Women's Hostel";
+float DEFAULT_BASE_FEE = 15000.0f;
+float AC_EXTRA_FEE = 5000.0f;
+float MESS_FEE_PER_SEM = 12000.0f;
+int MAX_STUDENTS_LIMIT = MAX_STUDENTS;
+
+/* Helper function to clear leftover characters in the input buffer */
+void clearInputBuffer(void) {
+    int c;
+    while ((c = getchar()) != '\n' && c != EOF) {
+        /* discard */
+    }
+}
+
+int main(void) {
+    Student students[MAX_STUDENTS];
+    Room rooms[MAX_ROOMS];
+    HostelFee feeRecord;
+    int studentCount = 0;
+    int roomCount = 0;
+    int choice = 0;
+
+    /* Initialize default rooms and try loading saved records */
+    initRooms(rooms, &roomCount);
+    loadData(students, &studentCount, rooms, &roomCount);
+
+    while (1) {
+        printf("\n==================================================\n");
+        printf("  %s\n", HOSTEL_NAME);
+        printf("==================================================\n");
+        printf("1. Register New Student\n");
+        printf("2. Allocate Room to Student\n");
+        printf("3. Vacate Room (Check-out)\n");
+        printf("4. Calculate Hostel Fee\n");
+        printf("5. View Hostel Status Report\n");
+        printf("6. Save & Exit\n");
+        printf("--------------------------------------------------\n");
+        printf("Enter your choice (1-6): ");
+
+        if (scanf("%d", &choice) != 1) {
+            clearInputBuffer();
+            printf("Invalid input! Please enter a number.\n");
+            continue;
+        }
+        clearInputBuffer();
+
+        switch (choice) {
+            case 1:
+                registerStudent(students, &studentCount);
+                break;
+            case 2:
+                allocateRoom(students, studentCount, rooms, roomCount);
+                break;
+            case 3:
+                vacateRoom(students, studentCount, rooms, roomCount);
+                break;
+            case 4:
+                calculateHostelFee(students, studentCount, rooms, roomCount, &feeRecord);
+                break;
+            case 5:
+                displayReport(students, studentCount, rooms, roomCount);
+                break;
+            case 6:
+                saveData(students, studentCount, rooms, roomCount);
+                printf("Thank you! All records saved safely. Goodbye.\n");
+                return 0;
+            default:
+                printf("Please choose a valid option between 1 and 6.\n");
+        }
+    }
+
+    return 0;
+}
+
+/* =========================================================
+   PART 3: MEMBER 1 MODULE (from member1_student.c)
+   ========================================================= */
+
+/* Helper to print active union member using the contactType tag */
+void showStudentContact(const Student *s) {
+    if (s->contactType == 1) {
+        printf("Guardian Mobile  : %s\n", s->contact.mobile);
+    } else if (s->contactType == 2) {
+        printf("Guardian Landline: %s\n", s->contact.landline);
+    } else {
+        printf("Guardian Contact : Not Provided\n");
+    }
+}
+
+void registerStudent(Student *students, int *studentCount) {
+    /* static retains value across multiple function calls */
+    static int sessionRegCount = 0;
+    Student *s;
+
+    if (*studentCount >= MAX_STUDENTS_LIMIT) {
+        printf("Hostel registration limit reached (%d students).\n", MAX_STUDENTS_LIMIT);
+        return;
+    }
+
+    s = &students[*studentCount];
+
+    printf("\n--- Register New Student ---\n");
+    printf("Enter Student ID (e.g., 101): ");
+    if (scanf("%d", &s->id) != 1) {
+        clearInputBuffer();
+        printf("Invalid Student ID! Registration cancelled.\n");
+        return;
+    }
+    clearInputBuffer();
+
+    printf("Enter Full Name: ");
+    if (fgets(s->name, sizeof(s->name), stdin) != NULL) {
+        s->name[strcspn(s->name, "\r\n")] = '\0';
+    } else {
+        s->name[0] = '\0';
+    }
+
+    printf("Enter Department: ");
+    if (fgets(s->department, sizeof(s->department), stdin) != NULL) {
+        s->department[strcspn(s->department, "\r\n")] = '\0';
+    } else {
+        s->department[0] = '\0';
+    }
+
+    printf("Guardian Contact Type (1 = Mobile, 2 = Landline): ");
+    if (scanf("%d", &s->contactType) != 1) {
+        clearInputBuffer();
+        s->contactType = 2;
+        printf("Invalid choice. Defaulting to Landline.\n");
+    } else {
+        clearInputBuffer();
+    }
+
+    if (s->contactType == 1) {
+        printf("Enter 10-digit Mobile Number: ");
+        if (fgets(s->contact.mobile, sizeof(s->contact.mobile), stdin) != NULL) {
+            s->contact.mobile[strcspn(s->contact.mobile, "\r\n")] = '\0';
+        } else {
+            s->contact.mobile[0] = '\0';
+        }
+    } else {
+        s->contactType = 2;
+        printf("Enter Landline Number: ");
+        if (fgets(s->contact.landline, sizeof(s->contact.landline), stdin) != NULL) {
+            s->contact.landline[strcspn(s->contact.landline, "\r\n")] = '\0';
+        } else {
+            s->contact.landline[0] = '\0';
+        }
+    }
+
+    s->roomNumber = -1; /* Not allocated yet */
+    s->isActive = 1;
+
+    (*studentCount)++;
+    sessionRegCount++;
+
+    printf("\nStudent '%s' registered successfully!\n", s->name);
+    showStudentContact(s);
+    printf("(Total new registrations in this session: %d)\n", sessionRegCount);
+}
+
+void saveData(const Student *students, int studentCount, const Room *rooms, int roomCount) {
+    FILE *fp;
+
+    fp = fopen("hostel_data.dat", "wb");
+    if (fp == NULL) {
+        printf("Error: Could not open hostel_data.dat for saving.\n");
+        return;
+    }
+
+    fwrite(&studentCount, sizeof(int), 1, fp);
+    if (studentCount > 0) {
+        fwrite(students, sizeof(Student), (size_t)studentCount, fp);
+    }
+    fwrite(&roomCount, sizeof(int), 1, fp);
+    if (roomCount > 0) {
+        fwrite(rooms, sizeof(Room), (size_t)roomCount, fp);
+    }
+
+    fclose(fp);
+    printf("Data saved to hostel_data.dat.\n");
+}
+
+void loadData(Student *students, int *studentCount, Room *rooms, int *roomCount) {
+    FILE *fp;
+    int loadedStudents = 0;
+    int loadedRooms = 0;
+
+    fp = fopen("hostel_data.dat", "rb");
+    if (fp == NULL) {
+        /* First time running; no existing file is completely normal */
+        return;
+    }
+
+    if (fread(&loadedStudents, sizeof(int), 1, fp) == 1 &&
+        loadedStudents >= 0 && loadedStudents <= MAX_STUDENTS) {
+        if (loadedStudents > 0) {
+            *studentCount = (int)fread(students, sizeof(Student), (size_t)loadedStudents, fp);
+        } else {
+            *studentCount = 0;
+        }
+    }
+
+    if (fread(&loadedRooms, sizeof(int), 1, fp) == 1 &&
+        loadedRooms > 0 && loadedRooms <= MAX_ROOMS) {
+        *roomCount = (int)fread(rooms, sizeof(Room), (size_t)loadedRooms, fp);
+    }
+
+    fclose(fp);
+    printf("Loaded %d existing student record(s) from hostel_data.dat.\n", *studentCount);
+}
+
+/* =========================================================
+   PART 4: MEMBER 2 MODULE (from member2_room_fee.c)
+   ========================================================= */
+
+void initRooms(Room *rooms, int *roomCount) {
+    register int i;
+    *roomCount = 6; /* 6 sample rooms for easy demo */
+
+    for (i = 0; i < *roomCount; i++) {
+        rooms[i].roomNumber = 101 + i;
+        rooms[i].capacity = 2;
+        rooms[i].occupied = 0;
+        rooms[i].isAC = (i < 3) ? 1 : 0; /* Rooms 101-103 are AC; 104-106 are Non-AC */
+    }
+}
+
+void allocateRoom(Student *students, int studentCount, Room *rooms, int roomCount) {
+    static int allocationCount = 0; /* Tracks allocations in current run */
+    int targetId, prefAC;
+    register int i, j;
+
+    printf("\n--- Allocate Room ---\n");
+    printf("Enter Student ID: ");
+    if (scanf("%d", &targetId) != 1) {
+        clearInputBuffer();
+        printf("Invalid Student ID.\n");
+        return;
+    }
+    clearInputBuffer();
+
+    for (i = 0; i < studentCount; i++) {
+        if (students[i].id == targetId && students[i].isActive == 1) {
+            if (students[i].roomNumber != -1) {
+                printf("Student already has Room %d allocated.\n", students[i].roomNumber);
+                return;
+            }
+
+            printf("Preferred Room Type (1 = AC, 0 = Non-AC): ");
+            if (scanf("%d", &prefAC) != 1) {
+                clearInputBuffer();
+                printf("Invalid room type choice.\n");
+                return;
+            }
+            clearInputBuffer();
+
+            if (prefAC != 0 && prefAC != 1) {
+                printf("Invalid choice! Please enter 1 for AC or 0 for Non-AC.\n");
+                return;
+            }
+
+            for (j = 0; j < roomCount; j++) {
+                if (rooms[j].isAC == prefAC && rooms[j].occupied < rooms[j].capacity) {
+                    students[i].roomNumber = rooms[j].roomNumber;
+                    rooms[j].occupied++;
+                    allocationCount++;
+
+                    printf("Room %d (%s) allocated to %s!\n",
+                           rooms[j].roomNumber,
+                           rooms[j].isAC ? "AC" : "Non-AC",
+                           students[i].name);
+                    printf("(Total allocations this session: %d)\n", allocationCount);
+                    return;
+                }
+            }
+
+            printf("Sorry, no vacant %s rooms are available right now.\n",
+                   prefAC ? "AC" : "Non-AC");
+            return;
+        }
+    }
+
+    printf("Active student with ID %d not found.\n", targetId);
+}
+
+void vacateRoom(Student *students, int studentCount, Room *rooms, int roomCount) {
+    int targetId;
+    int oldRoom;
+    register int i, j;
+
+    printf("\n--- Vacate Room (Check-out) ---\n");
+    printf("Enter Student ID to vacate: ");
+    if (scanf("%d", &targetId) != 1) {
+        clearInputBuffer();
+        printf("Invalid Student ID.\n");
+        return;
+    }
+    clearInputBuffer();
+
+    for (i = 0; i < studentCount; i++) {
+        if (students[i].id == targetId && students[i].isActive == 1) {
+            if (students[i].roomNumber == -1) {
+                printf("%s does not currently have a room allocated.\n", students[i].name);
+                return;
+            }
+
+            oldRoom = students[i].roomNumber;
+            for (j = 0; j < roomCount; j++) {
+                if (rooms[j].roomNumber == oldRoom && rooms[j].occupied > 0) {
+                    rooms[j].occupied--;
+                    break;
+                }
+            }
+
+            students[i].roomNumber = -1;
+            students[i].isActive = 0;
+            printf("Student %s checked out successfully. Room %d is now updated.\n",
+                   students[i].name, oldRoom);
+            return;
+        }
+    }
+
+    printf("Active student with ID %d not found.\n", targetId);
+}
+
+void calculateHostelFee(const Student *students, int studentCount, const Room *rooms, int roomCount, HostelFee *feeOut) {
+    auto float base = DEFAULT_BASE_FEE; /* Explicit auto storage class */
+    auto float ac = 0.0f;
+    auto float mess = MESS_FEE_PER_SEM;
+    int targetId, foundRoomAC = 0;
+    register int i, j;
+
+    printf("\n--- Calculate Hostel Fee ---\n");
+    printf("Enter Student ID: ");
+    if (scanf("%d", &targetId) != 1) {
+        clearInputBuffer();
+        printf("Invalid Student ID.\n");
+        return;
+    }
+    clearInputBuffer();
+
+    for (i = 0; i < studentCount; i++) {
+        if (students[i].id == targetId && students[i].isActive == 1) {
+            if (students[i].roomNumber == -1) {
+                printf("Allocate a room first before generating the fee receipt.\n");
+                return;
+            }
+
+            for (j = 0; j < roomCount; j++) {
+                if (rooms[j].roomNumber == students[i].roomNumber) {
+                    foundRoomAC = rooms[j].isAC;
+                    break;
+                }
+            }
+
+            ac = foundRoomAC ? AC_EXTRA_FEE : 0.0f;
+
+            feeOut->studentId = targetId;
+            feeOut->baseFee = base;
+            feeOut->acCharge = ac;
+            feeOut->messFee = mess;
+            feeOut->totalFee = base + ac + mess;
+
+            printf("\n------ Hostel Fee Receipt ------\n");
+            printf("Student Name : %s (ID: %d)\n", students[i].name, targetId);
+            printf("Room Number  : %d (%s)\n", students[i].roomNumber, foundRoomAC ? "AC" : "Non-AC");
+            printf("Base Room Fee: Rs. %.2f\n", feeOut->baseFee);
+            printf("AC Charges   : Rs. %.2f\n", feeOut->acCharge);
+            printf("Mess Fee     : Rs. %.2f\n", feeOut->messFee);
+            printf("--------------------------------\n");
+            printf("TOTAL PAYABLE: Rs. %.2f\n", feeOut->totalFee);
+            printf("--------------------------------\n");
+            return;
+        }
+    }
+
+    printf("Active student with ID %d not found.\n", targetId);
+}
+
+void displayReport(const Student *students, int studentCount, const Room *rooms, int roomCount) {
+    register int i;
+
+    printf("\n================ ROOM AVAILABILITY REPORT ================\n");
+    printf("%-10s %-10s %-12s %-10s\n", "Room No", "Type", "Occupied", "Status");
+    printf("----------------------------------------------------------\n");
+    for (i = 0; i < roomCount; i++) {
+        printf("%-10d %-10s %d/%-10d %-10s\n",
+               rooms[i].roomNumber,
+               rooms[i].isAC ? "AC" : "Non-AC",
+               rooms[i].occupied,
+               rooms[i].capacity,
+               (rooms[i].occupied < rooms[i].capacity) ? "Available" : "Full");
+    }
+
+    printf("\n================ REGISTERED STUDENTS =====================\n");
+    if (studentCount == 0) {
+        printf("No students registered yet.\n");
+        return;
+    }
+
+    printf("%-6s %-22s %-14s %-8s %-8s\n", "ID", "Name", "Department", "Room", "Status");
+    printf("----------------------------------------------------------\n");
+    for (i = 0; i < studentCount; i++) {
+        printf("%-6d %-22s %-14s %-8d %-8s\n",
+               students[i].id,
+               students[i].name,
+               students[i].department,
+               students[i].roomNumber,
+               students[i].isActive ? "Active" : "Vacated");
+    }
+}
