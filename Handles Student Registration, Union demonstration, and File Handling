@@ -1,1 +1,96 @@
-Hello 
+#include "hostel.h"
+
+/* Helper to print active union member using the contactType tag */
+void showStudentContact(const Student *s) {
+    if (s->contactType == 1) {
+        printf("Guardian Mobile  : %s\n", s->contact.mobile);
+    } else if (s->contactType == 2) {
+        printf("Guardian Landline: %s\n", s->contact.landline);
+    } else {
+        printf("Guardian Contact : Not Provided\n");
+    }
+}
+
+void registerStudent(Student *students, int *studentCount) {
+    /* static retains value across multiple function calls */
+    static int sessionRegCount = 0;
+
+    if (*studentCount >= MAX_STUDENTS_LIMIT) {
+        printf("Hostel registration limit reached (%d students).\n", MAX_STUDENTS_LIMIT);
+        return;
+    }
+
+    Student *s = &students[*studentCount];
+
+    printf("\n--- Register New Student ---\n");
+    printf("Enter Student ID (e.g., 101): ");
+    scanf("%d", &s->id);
+    getchar(); /* Consume trailing newline */
+
+    printf("Enter Full Name: ");
+    fgets(s->name, sizeof(s->name), stdin);
+    s->name[strcspn(s->name, "\n")] = '\0';
+
+    printf("Enter Department: ");
+    fgets(s->department, sizeof(s->department), stdin);
+    s->department[strcspn(s->department, "\n")] = '\0';
+
+    printf("Guardian Contact Type (1 = Mobile, 2 = Landline): ");
+    scanf("%d", &s->contactType);
+    getchar();
+
+    if (s->contactType == 1) {
+        printf("Enter 10-digit Mobile Number: ");
+        fgets(s->contact.mobile, sizeof(s->contact.mobile), stdin);
+        s->contact.mobile[strcspn(s->contact.mobile, "\n")] = '\0';
+    } else {
+        s->contactType = 2;
+        printf("Enter Landline Number: ");
+        fgets(s->contact.landline, sizeof(s->contact.landline), stdin);
+        s->contact.landline[strcspn(s->contact.landline, "\n")] = '\0';
+    }
+
+    s->roomNumber = -1; /* Not allocated yet */
+    s->isActive = 1;
+
+    (*studentCount)++;
+    sessionRegCount++;
+
+    printf("\nStudent '%s' registered successfully!\n", s->name);
+    showStudentContact(s);
+    printf("(Total new registrations in this session: %d)\n", sessionRegCount);
+}
+
+void saveData(const Student *students, int studentCount, const Room *rooms, int roomCount) {
+    FILE *fp = fopen("hostel_data.dat", "wb");
+    if (fp == NULL) {
+        printf("Error: Could not open hostel_data.dat for saving.\n");
+        return;
+    }
+
+    fwrite(&studentCount, sizeof(int), 1, fp);
+    fwrite(students, sizeof(Student), studentCount, fp);
+    fwrite(&roomCount, sizeof(int), 1, fp);
+    fwrite(rooms, sizeof(Room), roomCount, fp);
+
+    fclose(fp);
+    printf("Data saved to hostel_data.dat.\n");
+}
+
+void loadData(Student *students, int *studentCount, Room *rooms, int *roomCount) {
+    FILE *fp = fopen("hostel_data.dat", "rb");
+    if (fp == NULL) {
+        /* First time running; no existing file is completely normal */
+        return;
+    }
+
+    if (fread(studentCount, sizeof(int), 1, fp) == 1) {
+        fread(students, sizeof(Student), *studentCount, fp);
+    }
+    if (fread(roomCount, sizeof(int), 1, fp) == 1) {
+        fread(rooms, sizeof(Room), *roomCount, fp);
+    }
+
+    fclose(fp);
+    printf("Loaded %d existing student record(s) from hostel_data.dat.\n", *studentCount);
+}
